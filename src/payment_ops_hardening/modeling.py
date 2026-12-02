@@ -229,33 +229,35 @@ def _assert_required_columns(frame: Any, config: ExperimentConfig) -> None:
         raise ModelingError(f"input dataset is missing required columns: {missing}")
 
 
-def _online_window_count(
-    times: Iterable[Any], keys: Iterable[str], window_seconds: int
-) -> list[int]:
-    queues: dict[str, deque[Any]] = defaultdict(deque)
-    output: list[int] = []
-    for timestamp, key in zip(times, keys, strict=True):
-        queue = queues[key]
-        cutoff = timestamp.value // 10**9 - window_seconds
-        while queue and queue[0] < cutoff:
-            queue.popleft()
-        output.append(len(queue))
-        queue.append(timestamp.value // 10**9)
-    return output
-
-
-def _online_prior_mean(values: Iterable[float], keys: Iterable[str]) -> list[float]:
+def _entity_history(
+    times: Iterable[int],
+    values: Iterable[float],
+    keys: Iterable[str],
+    windows: tuple[tuple[str, int], ...],
+) -> tuple[dict[str, list[int]], list[float]]:
+    counts_by_window: dict[str, list[int]] = {label: [] for label, _ in windows}
+    queues: dict[str, tuple[deque[int], ...]] = defaultdict(
+        lambda: tuple(deque() for _ in windows)
+    )
     sums: dict[str, float] = defaultdict(float)
     counts: dict[str, int] = defaultdict(int)
-    output: list[float] = []
+    means: list[float] = []
     global_sum = 0.0
-    for global_count, (value, key) in enumerate(zip(values, keys, strict=True)):
-        fallback = global_sum / global_count if global_count else value
-        output.append(sums[key] / counts[key] if counts[key] else fallback)
+    for position, (second, value, key) in enumerate(
+        zip(times, values, keys, strict=True)
+    ):
+        for (label, duration), queue in zip(windows, queues[key], strict=True):
+            cutoff = second - duration
+            while queue and queue[0] < cutoff:
+                queue.popleft()
+            counts_by_window[label].append(len(queue))
+            queue.append(second)
+        fallback = global_sum / position if position else value
+        means.append(sums[key] / counts[key] if counts[key] else fallback)
         sums[key] += value
         counts[key] += 1
         global_sum += value
-    return output
+    return counts_by_window, means
 
 
 def _normalized_string_column(result: Any, column: str) -> Any:
@@ -379,12 +381,13 @@ def prepare_leakage_safe_frame(frame: Any, config: ExperimentConfig) -> Any:
         "account_pair": (("24h", 86400), ("7d", 604800)),
         "bank_pair": (("24h", 86400),),
     }
+    effective_seconds = [timestamp.value // 10**9 for timestamp in effective_time]
     for key_name, key_values in history_specs.items():
-        for label, seconds in window_map[key_name]:
-            result[f"{key_name}_prior_count_{label}"] = _online_window_count(
-                effective_time, key_values, seconds
-            )
-        prior_mean = _online_prior_mean(amounts, key_values)
+        window_counts, prior_mean = _entity_history(
+            effective_seconds, amounts, key_values, window_map[key_name]
+        )
+        for label, counts in window_counts.items():
+            result[f"{key_name}_prior_count_{label}"] = counts
         result[f"{key_name}_prior_mean_amount"] = prior_mean
         denominator = result[f"{key_name}_prior_mean_amount"].replace(0.0, np.nan)
         result[f"{key_name}_amount_ratio"] = (amounts / denominator).replace(
