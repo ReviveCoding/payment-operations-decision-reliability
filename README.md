@@ -5,10 +5,12 @@ temporal features, calibrated risk ranking, fixed review-capacity evaluation,
 raw-entity ablations, promotion gates, and frozen cross-regime transfer.
 
 The repository retains an earlier release-security overlay as a supporting
-engineering component. Current model-performance claims are based only on the
-v0.9.4 AML confirmatory protocol.
+engineering component. The v0.9.4 results below are historical. All simultaneous transactions now
+use the same prior state and tuning and calibration use disjoint timestamp
+groups. Regenerate HI-Medium features, retrain and recalibrate, then repeat the
+frozen LI-Medium transfer before using these numbers as performance evidence.
 
-## v0.9.4 confirmatory evidence
+## Archived v0.9.4 results (pending reevaluation)
 
 ![Capture@1% comparison across v0.9.4 Medium evaluations](docs/assets/v094_capture_at_1pct.svg)
 

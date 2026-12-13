@@ -13,6 +13,8 @@ import math
 from collections import defaultdict, deque
 from collections.abc import Iterable
 from dataclasses import asdict, dataclass
+from itertools import groupby
+from operator import itemgetter
 from pathlib import Path
 from typing import Any, Literal
 
@@ -243,20 +245,30 @@ def _entity_history(
     counts: dict[str, int] = defaultdict(int)
     means: list[float] = []
     global_sum = 0.0
-    for position, (second, value, key) in enumerate(
-        zip(times, values, keys, strict=True)
-    ):
-        for (label, duration), queue in zip(windows, queues[key], strict=True):
-            cutoff = second - duration
-            while queue and queue[0] < cutoff:
-                queue.popleft()
-            counts_by_window[label].append(len(queue))
-            queue.append(second)
-        fallback = global_sum / position if position else value
-        means.append(sums[key] / counts[key] if counts[key] else fallback)
-        sums[key] += value
-        counts[key] += 1
-        global_sum += value
+    global_count = 0
+    events = zip(times, values, keys, strict=True)
+    for timestamp, records in groupby(events, key=itemgetter(0)):
+        # Evaluate the whole timestamp against the previous state. Expiring
+        # old entries is safe, but adding even one peer would leak its amount.
+        pending: dict[str, list[float]] = defaultdict(list)
+        fallback = global_sum / global_count if global_count else 0.0
+        for _, value, key in records:
+            for (label, duration), queue in zip(windows, queues[key], strict=True):
+                cutoff = timestamp - duration
+                while queue and queue[0] < cutoff:
+                    queue.popleft()
+                counts_by_window[label].append(len(queue))
+            means.append(sums[key] / counts[key] if counts[key] else fallback)
+            pending[key].append(value)
+
+        # Stable sums keep later features independent of within-batch order.
+        global_sum += math.fsum(math.fsum(batch) for batch in pending.values())
+        for key, batch in pending.items():
+            for queue in queues[key]:
+                queue.extend([timestamp] * len(batch))
+            sums[key] += math.fsum(batch)
+            counts[key] += len(batch)
+            global_count += len(batch)
     return counts_by_window, means
 
 
@@ -381,10 +393,13 @@ def prepare_leakage_safe_frame(frame: Any, config: ExperimentConfig) -> Any:
         "account_pair": (("24h", 86400), ("7d", 604800)),
         "bank_pair": (("24h", 86400),),
     }
-    effective_seconds = [timestamp.value // 10**9 for timestamp in effective_time]
+    effective_ns = [timestamp.value for timestamp in effective_time]
     for key_name, key_values in history_specs.items():
         window_counts, prior_mean = _entity_history(
-            effective_seconds, amounts, key_values, window_map[key_name]
+            effective_ns,
+            amounts,
+            key_values,
+            tuple((label, seconds * 10**9) for label, seconds in window_map[key_name]),
         )
         for label, counts in window_counts.items():
             result[f"{key_name}_prior_count_{label}"] = counts
@@ -465,7 +480,18 @@ def split_validation_for_tuning_and_calibration(
 ) -> tuple[Any, Any]:
     """Split validation chronologically: tune/early-stop first, calibrate second."""
 
-    cut = int(len(validation) * (1 - config.calibration_fraction))
+    times = validation["event_time"]
+    if times.isna().any() or not times.is_monotonic_increasing:
+        raise ModelingError("validation timestamps must be present and ordered")
+    requested = len(validation) * (1 - config.calibration_fraction)
+    # Pick the nearest feasible boundary without using any labels to choose it.
+    boundaries = times.ne(times.shift()).to_numpy().nonzero()[0]
+    feasible = boundaries[(boundaries >= 50) & (boundaries <= len(validation) - 50)]
+    if not len(feasible):
+        raise ModelingError(
+            "no validation timestamp boundary with at least 50 rows on each side"
+        )
+    cut = int(feasible[abs(feasible - requested).argmin()])
     tuning = validation.iloc[:cut].copy()
     calibration = validation.iloc[cut:].copy()
     for name, partition in (("tuning", tuning), ("calibration", calibration)):
