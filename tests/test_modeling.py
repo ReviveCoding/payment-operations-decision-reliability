@@ -106,3 +106,45 @@ def test_ibm_aml_schema_uses_account_velocity_and_bank_corridors() -> None:
     assert "account_pair_prior_count_24h" in result
     assert "source_entity" in result
     assert result["is_cross_border"].isin([0, 1]).all()
+
+
+def test_simultaneous_transactions_do_not_become_history() -> None:
+    frame = _frame(4)
+    frame["TxDateTime"] = pd.to_datetime(
+        ["2025-01-01", "2025-01-01", "2025-01-01", "2025-01-01"], utc=True
+    ) + pd.to_timedelta([0, 0, 500, 600], unit="ms")
+    frame["DbtrAgtBIC"] = "payer"
+    frame["CdtrAgtBIC"] = "payee"
+    frame["InstdAmt"] = [10.0, 20.0, 30.0, 40.0]
+    baseline = prepare_leakage_safe_frame(frame, ExperimentConfig())
+    shuffled = prepare_leakage_safe_frame(frame.iloc[::-1], ExperimentConfig())
+    columns = baseline.filter(regex="prior_|amount_ratio|_is_new").columns
+    pd.testing.assert_frame_equal(
+        baseline.set_index("InstdAmt")[columns],
+        shuffled.set_index("InstdAmt").sort_index()[columns],
+    )
+    assert baseline.payer_prior_count_1h.tolist() == [0, 0, 2, 3]
+    assert baseline.payer_prior_mean_amount.tolist() == [0, 0, 15, 20]
+
+
+def test_validation_partitions_respect_timestamp_groups() -> None:
+    from payment_ops_hardening.modeling import (
+        split_validation_for_tuning_and_calibration,
+    )
+
+    validation = pd.DataFrame(
+        {"event_time": [1] * 80 + [2] * 40 + [3] * 80, "target": [0, 1] * 100}
+    )
+    tune, cal = split_validation_for_tuning_and_calibration(
+        validation, ExperimentConfig()
+    )
+    assert tune.event_time.max() < cal.event_time.min()
+    assert len(tune) + len(cal) == 200
+    with pytest.raises(ModelingError, match="boundary"):
+        split_validation_for_tuning_and_calibration(
+            validation.assign(event_time=1), ExperimentConfig()
+        )
+    with pytest.raises(ModelingError, match="classes"):
+        split_validation_for_tuning_and_calibration(
+            validation.assign(target=1), ExperimentConfig()
+        )
