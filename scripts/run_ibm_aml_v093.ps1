@@ -2,7 +2,7 @@
 param(
     [ValidateSet("HiFullGpu", "LiStress", "HiNoBankIdentity", "LiNoBankIdentity")]
     [string]$Mode = "HiFullGpu",
-    [string]$InputPath = "C:\Users\bjw-0\Downloads\Project_Data\ibm_aml\HI-Small_Trans.csv",
+    [string]$InputPath = "$HOME\Downloads\Project_Data\ibm_aml\HI-Small_Trans.csv",
     [string]$OutputDir = "",
     [switch]$SkipDependencyInstall
 )

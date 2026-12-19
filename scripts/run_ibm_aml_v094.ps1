@@ -2,7 +2,7 @@
 param(
     [ValidateSet("HiMediumConfirmatoryNoBankIdentity")]
     [string]$Mode = "HiMediumConfirmatoryNoBankIdentity",
-    [string]$InputPath = "C:\Users\bjw-0\Downloads\Project_Data\ibm_aml\HI-Medium_Trans.csv",
+    [string]$InputPath = "$HOME\Downloads\Project_Data\ibm_aml\HI-Medium_Trans.csv",
     [string]$OutputDir = "",
     [switch]$SkipDependencyInstall
 )
