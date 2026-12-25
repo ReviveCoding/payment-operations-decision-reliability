@@ -96,4 +96,6 @@ tests/        Unit, split-integrity, leakage-control, and protocol tests
 data/         Small synthetic fixture; Medium inputs are external
 ```
 
-[Technical report](TECHNICAL_REPORT.md)
+## Technical report
+
+[PDF](TECHNICAL_REPORT.pdf) · [LaTeX source](TECHNICAL_REPORT.tex) · [Short report](TECHNICAL_REPORT.md)

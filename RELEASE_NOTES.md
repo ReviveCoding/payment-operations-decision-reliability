@@ -17,3 +17,13 @@
 
 All results are limited to the IBM AML synthetic benchmark and declared
 chronological protocol.
+
+## Technical report · 25 December 2026
+
+Transferring an AML review queue without raw bank identifiers
+
+Transfer added 704 positives on net. The number newly captured could be considerably larger because a new queue can also lose positives that the earlier model found.
+
+[PDF](TECHNICAL_REPORT.pdf) · [LaTeX source](TECHNICAL_REPORT.tex) · [Short report](TECHNICAL_REPORT.md)
+
+Build the PDF from the repository root with two runs of `pdflatex TECHNICAL_REPORT.tex`.
