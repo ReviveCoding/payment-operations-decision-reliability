@@ -95,3 +95,5 @@ src/          Modeling and release-security implementation
 tests/        Unit, split-integrity, leakage-control, and protocol tests
 data/         Small synthetic fixture; Medium inputs are external
 ```
+
+[Technical report](TECHNICAL_REPORT.md)
