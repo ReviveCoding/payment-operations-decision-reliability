@@ -24,6 +24,8 @@ Transferring an AML review queue without raw bank identifiers
 
 Transfer added 704 positives on net. The number newly captured could be considerably larger because a new queue can also lose positives that the earlier model found.
 
+The expanded edition includes “Chronology and the transfer boundary” and the supporting calculations (6 pages).
+
 [PDF](TECHNICAL_REPORT.pdf) · [LaTeX source](TECHNICAL_REPORT.tex) · [Short report](TECHNICAL_REPORT.md)
 
 Build the PDF from the repository root with two runs of `pdflatex TECHNICAL_REPORT.tex`.

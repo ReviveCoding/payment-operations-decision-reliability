@@ -16,27 +16,33 @@
 \setlength{\tabcolsep}{4.5pt}
 \raggedbottom
 \setlength{\emergencystretch}{3em}
-\newcommand{\sub}[1]{\par\medskip{\large\bfseries\sffamily\color{Ink}#1\par}\nobreak}
+\newcommand{\sub}[1]{\subsection{#1}}
 \newcommand{\kicker}[1]{{\sffamily\bfseries\small\color{Teal}#1\par}\nobreak}
-\newcommand{\chaptertitle}[2]{\newpage\pdfbookmark[0]{#2}{part\thepage}\kicker{#1}\vspace{1pt}{\raggedright\color{Ink}\sffamily\fontsize{21}{24}\selectfont\bfseries #2\par}\vspace{5pt}}
+
 \newcommand{\mathline}[1]{\par\begingroup
 \setlength{\fboxsep}{9pt}\sbox0{$\displaystyle #1$}
 \colorbox{Mist}{\makebox[\dimexpr\linewidth-2\fboxsep\relax][c]{\color{Ink}\ifdim\wd0>.92\linewidth\resizebox{.92\linewidth}{!}{\usebox0}\else\usebox0\fi}}\par\endgroup}
 \newcommand{\entry}[2]{\par\noindent\hangindent=2.7em\hangafter=1\makebox[2.7em][l]{\textsf{\bfseries\color{Muted}#1}}#2\par}
+\setcounter{secnumdepth}{1}
+\clubpenalty=7000\widowpenalty=7000\displaywidowpenalty=7000
 \makeatletter
+\renewcommand{\section}{\@startsection{section}{1}{0pt}{-2.6ex plus -.6ex minus -.1ex}{.7ex}{\raggedright\color{Ink}\LARGE\sffamily\bfseries}}
+\renewcommand{\subsection}{\@startsection{subsection}{2}{0pt}{-1.6ex plus -.2ex}{.2ex}{\raggedright\color{Teal}\large\sffamily\bfseries}}
 \def\ps@research{\def\@oddhead{\hbox to\textwidth{\color{Teal}\rule{15pt}{3pt}\hspace{7pt}\small\sffamily\bfseries RESEARCH\hfill\color{Muted}\footnotesize payment-operations-decision-reliability}}
 \def\@oddfoot{\hbox to\textwidth{\sffamily\footnotesize\color{Muted}Jinwoo Bae\hfill Technical report\quad\textcolor{Teal}{\bfseries\thepage}}}
 \let\@evenhead\@oddhead\let\@evenfoot\@oddfoot}
 \makeatother
 \pagestyle{research}
 \begin{document}
+
+
 \color{Ink}
 \linespread{1.075}\selectfont
 
 
 \pdfbookmark[0]{Transferring an AML review queue without raw bank identifiers}{opening}
 
-\kicker{01\quad RESEARCH QUESTION}
+\kicker{RESEARCH QUESTION}
 
 {\raggedright\fontsize{25}{28}\selectfont\sffamily\bfseries Transferring an AML review queue without raw bank identifiers\par}
 
@@ -46,11 +52,11 @@
 
 The v0.9.4 comparison fixes review volume at 1\% of held-out transactions. It asks whether a model trained in the HI-Medium regime can rank positives in LI-Medium without fitting to LI labels. The evidence comes from the IBM AML benchmark.
 
-\sub{Main finding}
+\textsf{\bfseries\color{Teal}Principal finding.}\enspace
 
 Transfer added 704 positives on net. The number newly captured could be considerably larger because a new queue can also lose positives that the earlier model found.
 
-\sub{Design}
+\section{Design}
 
 The candidate is CatBoost and the reference is regularized logistic regression. The feature set excludes the direct source bank, destination bank and bank-pair categorical identifiers. Currency, payment format and historical behavior can still carry information about the parties. This ablation isolates direct identifiers only.
 
@@ -67,11 +73,27 @@ Logistic regression and CatBoost & Capture at 1\% workload & Frozen transfer \\
 \bottomrule
 \end{tabular}\par\endgroup
 
-\vfill{\small\sffamily\color{Muted}Source revision\quad\href{https://github.com/ReviveCoding/payment-operations-decision-reliability/tree/9485ab6ab3248d9b04f298288ec5d2d3d9b6c370}{\texttt{9485ab6ab324}}\hfill Recorded evidence \enspace 2\quad Analysis \enspace 3\quad Audit \enspace 4\par}
+
 
 \normalsize
 
-\chaptertitle{02\quad EVIDENCE}{Experimental record}
+
+
+\section{Chronology and the transfer boundary}
+
+The HI-Medium fit keeps timestamp groups intact in a chronological 60/20/20 split. Logistic regression supplies the reference. The CatBoost configuration records 900 iterations, GPU fitting and no class weighting. A separate sigmoid calibration stage uses held-out HI observations. The exclusion of direct bank and corridor identifiers still leaves currencies, payment format and prior behavior. Testing with these predictors answers a narrower question than testing independence from institutional identity.
+
+In the LI-Medium transfer, feature histories can develop from preceding transactions without using their outcome labels. Freeze category handling, missing-value behavior, score calibration and capacity rules before inspecting LI outcomes. A label-free history changes the covariates available at decision time. Updating a fitted intercept using the LI prevalence would change the experiment.
+
+\subsection{The budget boundary and ties}
+
+Let $k$ be the declared integer queue size and $s$ the cutoff score. Define $g$ as the number strictly above $s$, $m$ as the number tied there and $r=k-g$. When $m$ has $b$ positives, the possible number of positives added at the boundary satisfies
+
+\mathline{\max(0,r-m+b)\leq T_{\rm tie}\leq\min(r,b),\qquad E[T_{\rm tie}]=rb/m .}
+
+The lower endpoint takes as many negatives as possible, the upper takes positives first. Uniform sampling without replacement assigns each tied item inclusion probability $r/m$, proving the expectation. Deployable tie breaking must use information available before labels. A small tie group can still materially affect capture when the positive count is small.
+
+\section{Results for the specified comparison}
 
 \begingroup 
 
@@ -97,7 +119,33 @@ The transfer effect is a difference in positive capture. It is not a proportion 
 
 \endgroup
 
-\chaptertitle{03\quad ANALYSIS}{What can be inferred about displaced positives?}
+
+
+\section{Reading the two bootstrap designs}
+
+The primary comparison groups about 25,000 transactions per block, retaining equal timestamps and at least 300,000 rows per paired resample. Seed 20260624 generates 400 draws. For each draw apply the two frozen rules to the same sampled transaction mass. A globally reranked queue and a separate 1\% budget per block can select different transactions. The queue construction belongs to the estimator and must remain fixed during replication.
+
+Write $P_j$ for positive cases and $C_j$ for captured cases in a time block. Provided block counts are positive, the pooled fraction and the equal-block mean obey
+
+\mathline{{\sum_j C_j\over\sum_j P_j}=\overline{C/P}+{\operatorname{Cov}(P,C/P)\over\bar P},}
+
+with covariance normalized by the number of blocks. Expand the covariance and cancel the product of means. Thus an advantage concentrated in busy periods can receive far more weight in a pooled calculation. Empty-positive calendar blocks require an explicit convention before taking an average. The six-hour diagnostic changes the resampling units and has a zero lower endpoint for both medium panels.
+
+\subsection{Finite precision of the resampling record}
+
+Neither primary comparison produced a nonpositive contrast in 400 resamples. Under independent bootstrap draws conditional on this dataset, the exact one-sided 95\% upper bound for that simulation probability is $1-0.05^{1/400}=0.00746$. This concerns the Monte Carlo resolution of the empirical bootstrap distribution. It is not an estimate of the chance that performance will deteriorate at another institution.
+
+For the LI panel the labeled misses fall from 1,910 to 1,206, a 36.86\% reduction relative to the original miss count. Both rates use 3,783 positive cases. The 704 recovered cases are a net difference. A paired identifier join is needed to identify gains that were offset by losses.
+
+\section{Block length and the meaning of the claim}
+
+At the nominal block size, twelve blocks supply the target 300,000 transactions. With synchronized payment times the last group can make a block larger, and the number drawn can therefore vary. End a block only at a timestamp boundary. Within a block the pairing preserves both rules' exposure to the same bursts. Correlation across blocks is still possible if an account's activity spans the boundary.
+
+For example, suppose two equally long calendar periods contain 900 and 100 positives. Gains of 90 and losses of 20 give a transaction-pooled improvement of seven percentage points. The equal-period average of their two changes is $(10-20)/2=-5$ percentage points. This constructed example shows the importance of keeping the calendar analysis alongside the transaction-mass result. The actual six-hour interval reaches zero and does not establish a loss of five points.
+
+For a bank-independent interpretation, extend the held-out boundary to entities and time together, recompute histories using only eligible prior transactions and measure how much of the target population remains. Excluding explicit bank identifiers does not itself perform this partition. The reported comparison remains a transfer between benchmark distributions.
+
+\section{What can be inferred about displaced positives?}
 
 Among the 3,783 LI positives, let $a$ be the number captured by both rules. The two capture counts fix three more cells once $a$ is known. The review budgets apply to the entire population, while this four-cell table conditions on positives.
 
@@ -126,35 +174,47 @@ Nonnegative cell counts bound overlap and imply that at least 704 and at most 1,
 
 Even at the largest feasible overlap, the new model must retrieve 704 previously unreviewed positives. At the smallest overlap it loses 1,206. The archived marginal totals do not distinguish between those workload changes.
 
-\chaptertitle{04\quad VERIFICATION}{Forecast origin and dependence over time}
+
+
+\section{Experimental design and earlier evidence}
+
+\subsection{How to read the transfer experiment}
+
+{\small\sffamily\color{Muted}A1, pp. 3, 4, 5\par}\nopagebreak
+
+The system is designed for a setting in which analysts cannot investigate every transaction. It ranks transactions by estimated risk and routes only the highest-ranked 1\% to review. The primary decision question is therefore whether the candidate identifies more positive transactions than the baseline at the same review volume.
+
+The no-bank-identity CatBoost configuration was selected through v0.9.3 Small-data exploratory work and then assessed through the v0.9.4 locked Medium-data confirmation protocol. This distinction reduces the risk of treating an exploratory result as the final headline result.
+
+Interpretation. This is stronger than independently training two separate models. It tests whether a fixed source-trained ranking policy retains useful fixed-budget performance in the target regime without target-label adaptation.
+
+\subsection{Resampling by time and retained evidence}
+
+{\small\sffamily\color{Muted}A1, pp. 6, 7\par}\nopagebreak
+
+A paired equal-calendar-time 6-hour bootstrap is reported as a secondary stability diagnostic. Both Medium runs have a 0.00\% lower bound under this diagnostic. It is reported explicitly but cannot override the pre-registered primary transaction-mass decision rule.
+
+Artifact boundary. The Medium datasets, trained models, prediction files, and local evidence outputs are intentionally untracked. Reproducing the full Medium runs requires external IBM AML data and suitable compute.
+
+\section{Reproducing the comparison}
 
 \kicker{Audit unit\quad timestamp block}
 
 Preserve ties in transaction times when forming the moving blocks. Rebuild the queue on each paired replicate using the registered rule. Check the contingency counts before dividing by that replicate's positive count. Log replicates with no positives separately instead of assigning them zero capture.
 
-\sub{Statistical considerations}
-
-At an origin $t$, information consists of records whose availability time is no later than $t$. A label with horizon $h$ can enter fitting only once its outcome has matured. If successive evaluation intervals overlap, even independently generated daily innovations can enter several losses.
-
-For a scalar sequence of paired differences with stationary autocovariance $\gamma_k$, expansion of the variance of a sum gives
-
-\mathline{\operatorname{Var}(\bar D)=\frac1T\left[\gamma_0+2\sum_{k=1}^{T-1}(1-k/T)\gamma_k\right].}
-
-Exactly $T-k$ ordered forward pairs are separated by lag $k$. Their reverse pairs give the factor of two. Treating observations as independent drops all lag terms. Positive serial correlation can therefore produce overly narrow uncertainty estimates.
-
-Choose temporal blocks to preserve the dependence relevant to the outcome. Carry both alternatives through the same block boundaries and recompute the endpoint. A short time span leaves few distinct histories. Compare block choices descriptively when the data cannot support a precise long-run variance estimate.
-
 \sub{Uncertainty and replay}
 
 Use the same timestamp-preserving blocks of approximately 25,000 transactions for both policies. The primary bootstrap used 400 paired draws with seed 20260624. None produced a nonpositive difference. The six-hour calendar analysis weights time differently and remains a sensitivity check. The compact evidence includes manifest digests. Recomputing the draws requires the untracked predictions. The benchmark cannot establish effectiveness in a live investigation program.
 
-\chaptertitle{05\quad SOURCES}{Evidence and references}
 
-\sub{payment-operations-decision-reliability}
 
-{\small\sffamily\color{Muted}The repository links below identify the evidence revision. The additional calculations on pages 2 and 3 use the stated inputs and assumptions.\par}
+\section{Study records and references}
+
+\subsection{Source files at the evidence revision}
 
 \begingroup\small\raggedright
+
+
 
 \entry{R1}{\href{https://github.com/ReviveCoding/payment-operations-decision-reliability/blob/9485ab6ab3248d9b04f298288ec5d2d3d9b6c370/README.md}{Project documentation}}
 
@@ -164,13 +224,25 @@ Use the same timestamp-preserving blocks of approximately 25,000 transactions fo
 
 \entry{R4}{\href{https://github.com/ReviveCoding/payment-operations-decision-reliability/blob/9485ab6ab3248d9b04f298288ec5d2d3d9b6c370/docs/v094_confirmatory_protocol.md}{docs/\allowbreak{}v094\_\allowbreak{}confirmatory\_\allowbreak{}protocol.md}}
 
+
+
+\entry{A1}{Jinwoo Bae. \emph{PaymentOps-AML v0.9.4}. Author archive. Page references identify the material adapted in the experimental account.}
+
 \endgroup
 
-\sub{Methods and data}
+\subsection{Methods and data}
+
+
 
 CatBoost [M1] is the nonlinear comparison. The fixed review fraction defines one operating point on a precision-recall analysis [M2]. The paired block procedure adapts the bootstrap [M3] to a time-ordered transaction stream.
 
+
+
+\textsf{\color{Teal}[S1]} Sigmoid calibration and capacity-limited ranking must be checked separately. A strictly increasing transformation preserves rank when ties are handled consistently.
+
 \begingroup\small\raggedright
+
+
 
 \entry{M1}{\href{https://arxiv.org/abs/1706.09516}{Liudmila Prokhorenkova et al. (2017). CatBoost: unbiased boosting with categorical features. arXiv 1706.09516.}}
 
@@ -180,9 +252,15 @@ CatBoost [M1] is the nonlinear comparison. The fixed review fraction defines one
 
 \entry{M4}{\href{https://doi.org/10.1080/07350015.1995.10524599}{F. Diebold and R. Mariano (1995). Comparing Predictive Accuracy. JBES. 10.1080/07350015.1995.10524599}}
 
+
+
+\entry{S1}{\href{https://doi.org/10.1198/016214506000001437}{Tilmann Gneiting and Adrian E. Raftery (2007). Strictly proper scoring rules, prediction, and estimation. Journal of the American Statistical Association 102, 359-378.}}
+
 \endgroup
 
-\vfill\textcolor{Teal}{\rule{\linewidth}{.5pt}}
+\medskip\textcolor{Teal}{\rule{\linewidth}{.5pt}}
+
+
 
 {\small\sffamily\href{https://github.com/ReviveCoding/payment-operations-decision-reliability}{ReviveCoding / payment-operations-decision-reliability}\par}
 
