@@ -12,7 +12,7 @@ v0.9.4 AML confirmatory protocol.
 
 ![Capture@1% comparison across v0.9.4 Medium evaluations](docs/assets/v094_capture_at_1pct.svg)
 
-*Figure 1. At a fixed 1% review budget, the selected no-bank-identity candidate improves capture both in HI-Medium confirmation and in frozen HI-to-LI transfer. Primary intervals use 400 paired transaction-mass resamples.*
+*Figure 1. On synthetic IBM AML transactions at a fixed 1% review budget, the selected no-bank-identity candidate improves capture both in HI-Medium confirmation and in frozen HI-to-LI transfer. Primary intervals use 400 paired transaction-mass resamples.*
 
 | Evaluation | Baseline Capture@1% | Candidate Capture@1% | Uplift | Primary transaction-mass CI | Champion |
 |---|---:|---:|---:|---:|---|
