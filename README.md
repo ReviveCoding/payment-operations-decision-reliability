@@ -1,12 +1,8 @@
 # PaymentOps AML Decision Reliability Platform
 
-How many suspicious transactions can a team detect if it reviews only 1% of the queue? On synthetic IBM AML data, a calibrated CatBoost model frozen on HI-Medium captured 2,577 of 3,783 positives on LI-Medium, compared with 1,873 for the baseline. [Transfer results](TECHNICAL_REPORT.md)
+At a 1% review budget on synthetic IBM AML data, CatBoost flagged 704 more positives than regularized logistic regression. It captured 2,577 of 3,783 positives on LI-Medium (68.12%) versus 1,873 (49.51%) for logistic regression. [Transfer results](TECHNICAL_REPORT.md)
 
-The evaluation builds features from prior events, tests the effect of raw entity identifiers and holds the review budget fixed across models.
-
-The repository retains an earlier release-security overlay as a supporting
-engineering component. Current model-performance claims are based only on the
-v0.9.4 AML confirmatory protocol.
+The model and calibration were frozen on HI-Medium. The transfer used past transactions to build features without direct bank identifiers or any LI-Medium labels for fitting or tuning.
 
 ## v0.9.4 confirmatory evidence
 
@@ -86,6 +82,10 @@ See [the v0.9.4 protocol](docs/v094_confirmatory_protocol.md),
 summary](docs/V094_EVIDENCE.md), and [limitations](docs/known_limitations.md).
 
 ## Repository layout
+
+The repository retains an earlier release-security overlay as a supporting
+engineering component. Current model-performance claims are based only on the
+v0.9.4 AML confirmatory protocol.
 
 ```text
 contracts/    Versioned experiment contracts
