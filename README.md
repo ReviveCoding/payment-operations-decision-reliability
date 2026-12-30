@@ -1,8 +1,8 @@
 # PaymentOps AML Decision Reliability Platform
 
-A reliability-first AML transaction-ranking framework combining leakage-safe
-temporal features, calibrated risk ranking, fixed review-capacity evaluation,
-raw-entity ablations, promotion gates, and frozen cross-regime transfer.
+How many suspicious transactions can a team detect if it reviews only 1% of the queue? On synthetic IBM AML data, a calibrated CatBoost model frozen on HI-Medium captured 2,577 of 3,783 positives on LI-Medium, compared with 1,873 for the baseline. [Transfer results](TECHNICAL_REPORT.md)
+
+The evaluation builds features from prior events, tests the effect of raw entity identifiers and holds the review budget fixed across models.
 
 The repository retains an earlier release-security overlay as a supporting
 engineering component. Current model-performance claims are based only on the
